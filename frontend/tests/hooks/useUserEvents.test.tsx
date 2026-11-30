@@ -3,7 +3,6 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AuthContext } from '@/contexts/auth-context'
-import { currentUser } from '@/data/user'
 import { useAttendances, useCalendar, useSavedEvents } from '@/hooks/useUserEvents'
 import { api, ApiError } from '@/services/api'
 import type { AttendanceWhen, ProfileResponse } from '@/services/api'
@@ -11,6 +10,7 @@ import type { ApiEvent, Paginated } from '@/services/catalog'
 import type { User } from '@/types'
 import { AuthTestProvider } from '@tests/auth'
 import { apiEvent, apiPage } from '@tests/fixtures/catalog'
+import { currentUser } from '@tests/fixtures/user'
 
 const switchProfile: ProfileResponse = {
   id: 'second-user',

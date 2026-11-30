@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import L from 'leaflet'
 import { describe, expect, it, vi } from 'vitest'
 import EventsMap from '@/components/map/EventsMap'
-import { findEvent } from '@/data/events'
+import { findEvent } from '@tests/fixtures/events'
 
 const evento = { ...findEvent('sp-jazz-blues-festival')!, location: { latitude: -23.58, longitude: -46.65 } }
 

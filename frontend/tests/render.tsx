@@ -2,9 +2,9 @@ import { render } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactElement } from 'react'
 import { MemoryRouter } from 'react-router-dom'
-import { currentUser } from '@/data/user'
 import { paths } from '@/lib/paths'
 import type { User } from '@/types'
+import { currentUser } from '@tests/fixtures/user'
 import { AuthTestProvider } from './auth'
 
 /** Renderiza dentro de um router em memória, na rota indicada. */

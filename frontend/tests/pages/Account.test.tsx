@@ -1,12 +1,12 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { currentUser } from '@/data/user'
 import { clearLocalitiesCache } from '@/hooks/useLocalities'
 import Account from '@/pages/Account'
 import { api, ApiError } from '@/services/api'
 import type { ProfileResponse } from '@/services/api'
 import { apiEvent, apiPage } from '@tests/fixtures/catalog'
 import { apiComment, apiMyComment, commentPage } from '@tests/fixtures/comments'
+import { currentUser } from '@tests/fixtures/user'
 import { renderWithRouter } from '@tests/render'
 
 const profile: ProfileResponse = {

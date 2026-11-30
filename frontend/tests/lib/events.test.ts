@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { events, findEvent } from '@/data/events'
 import { shortName, showsOfficialLink, unavailableLabel } from '@/lib/events'
+import { events, findEvent } from '@tests/fixtures/events'
 
 const jazz = findEvent('sp-jazz-blues-festival')!
 const semDetalhes = findEvent('derby-paulista')!

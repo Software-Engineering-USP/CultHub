@@ -1,8 +1,8 @@
 import { screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import PlanVisitLayout, { PlanVisitPanel } from '@/components/events/PlanVisitLayout'
-import { findEvent } from '@/data/events'
 import { paths } from '@/lib/paths'
+import { findEvent } from '@tests/fixtures/events'
 import { renderWithRouter } from '@tests/render'
 
 const event = findEvent('sp-jazz-blues-festival')!

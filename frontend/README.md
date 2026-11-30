@@ -38,7 +38,6 @@ src/
 │   └── account/     seções da Minha conta (AgendaSection, AttendanceSection, LocalityFields...)
 ├── contexts/        sessão da pessoa logada (AuthContext); o acesso é pelo hook useAuth
 ├── pages/           uma página por rota
-├── data/            eventos e usuário de exemplo; nenhuma tela usa mais, só os testes
 ├── types/           tipos compartilhados (CultEvent, User, CategoryId...)
 ├── hooks/           leitura de dados da API (useCatalog, useUserEvents, useComments, useWeather, useEventRoutes...)
 │                    e utilitários (useActiveSection, useDocumentTitle, useDebouncedValue)
@@ -47,8 +46,8 @@ src/
                      comentários, notificações e localidades), climate.ts (previsão do tempo), rotas.ts (busca de
                      endereço e rota até o evento); comments.ts e users.ts convertem as respostas para os tipos do front
 
-tests/               testes, organizados nas mesmas pastas do src/ (além de setup.ts, fixtures/ e dos helpers
-                     render.tsx, auth.tsx e geolocation.ts)
+tests/               testes, organizados nas mesmas pastas do src/ (além de setup.ts, fixtures/ com os
+                     eventos e usuário de exemplo, e dos helpers render.tsx, auth.tsx e geolocation.ts)
 ```
 
 Os imports usam o alias `@/` para `src/` e `@tests/` para `tests/`; o caminho relativo `./` fica reservado para arquivos da mesma pasta. A ordem dos imports é definida automaticamente pelo Prettier.

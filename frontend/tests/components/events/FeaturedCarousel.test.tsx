@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import FeaturedCarousel from '@/components/events/FeaturedCarousel'
-import { events } from '@/data/events'
+import { events } from '@tests/fixtures/events'
 import { renderWithRouter } from '@tests/render'
 
 const featured = events.filter((event) => event.featured)

@@ -1,10 +1,10 @@
 import { screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import EventCard from '@/components/events/EventCard'
-import { findEvent } from '@/data/events'
 import { paths } from '@/lib/paths'
 import { toCultEvent } from '@/services/catalog'
 import { apiEvent } from '@tests/fixtures/catalog'
+import { findEvent } from '@tests/fixtures/events'
 import { renderWithRouter } from '@tests/render'
 
 const jazz = findEvent('sp-jazz-blues-festival')!

@@ -2,10 +2,10 @@ import { screen, within } from '@testing-library/react'
 import { useLocation } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import Header from '@/components/layout/Header'
-import { currentUser } from '@/data/user'
 import { categories, categoryOrder } from '@/lib/categories'
 import { paths } from '@/lib/paths'
 import { api } from '@/services/api'
+import { currentUser } from '@tests/fixtures/user'
 import { renderWithRouter } from '@tests/render'
 
 function LocationSearch() {
