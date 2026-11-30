@@ -17,8 +17,7 @@ npm run format:check  # apenas verifica a formatação, sem alterar arquivos
 
 Recomenda-se rodar `npm run format` antes de cada commit ou, de preferência, ativar a formatação automática ao salvar no editor.
 
-> As imagens dos eventos e dos mapas ainda **não estão no repositório**. Para visualizá-las, copie o conteúdo
-> de `foo/assets/` para `public/assets/` (por exemplo, `public/assets/jazz-source.png`).
+As imagens dos eventos vêm da API. Quando o evento não tem imagem, a tela usa `public/assets/event-placeholder.svg`.
 
 ## Estrutura
 
@@ -27,17 +26,24 @@ src/
 ├── components/
 │   ├── ui/          componentes base, criados a partir do shadcn/ui (Button, Badge, Select, Carousel...)
 │   ├── common/      componentes próprios usados em várias telas (Surface, SectionHeading, Field, DemoNote...)
-│   ├── layout/      Layout, Header, Footer
-│   ├── events/      EventCard, FeaturedCarousel, EventFilters, CommentItem...
-│   └── weather/     WeatherCard, WeatherStrip, WeatherStats
+│   ├── layout/      Layout, Header, Footer, NotificationsMenu
+│   ├── events/      EventCard, FeaturedCarousel, EventFilters, CommentsSection, AttendeesList, RoutePreview...
+│   ├── map/         mapas com Leaflet (EventsMap, OriginMap, RouteMap) e a busca de endereço (AddressSearch)
+│   ├── weather/     WeatherCard, WeatherStrip, WeatherStats
+│   └── account/     seções da Minha conta (AgendaSection, AttendanceSection, LocalityFields...)
+├── contexts/        sessão da pessoa logada (AuthContext); o acesso é pelo hook useAuth
 ├── pages/           uma página por rota
-├── data/            dados demonstrativos de perfil e clima
+├── data/            eventos de exemplo; nenhuma tela usa mais, só os testes
 ├── types/           tipos compartilhados (CultEvent, User, CategoryId...)
-├── hooks/           leitura de dados (useEvents, useCurrentUser...), useActiveSection e useDocumentTitle
-├── lib/             rotas (paths), filtros, cn() e outras funções auxiliares
-└── services/        catalog.ts: cliente e adaptadores do catálogo; api.ts: conta, agenda e notificações
+├── hooks/           leitura de dados da API (useCatalog, useUserEvents, useComments, useWeather, useEventRoutes...)
+│                    e utilitários (useActiveSection, useDocumentTitle, useDebouncedValue)
+├── lib/             rotas (paths), origem e rota (origin, route), Leaflet, localidade, cn() e outras funções auxiliares
+└── services/        clientes da API: catalog.ts (eventos e categorias), api.ts (sessão, conta, agenda,
+                     comentários, notificações e localidades), climate.ts (previsão do tempo), rotas.ts (busca de
+                     endereço e rota até o evento); comments.ts e users.ts convertem as respostas para os tipos do front
 
-tests/               testes, organizados nas mesmas pastas do src/ (além de setup.ts e do helper render.tsx)
+tests/               testes, organizados nas mesmas pastas do src/ (além de setup.ts, fixtures/ e dos helpers
+                     render.tsx, auth.tsx e geolocation.ts)
 ```
 
 Os imports usam o alias `@/` para `src/` e `@tests/` para `tests/`; o caminho relativo `./` fica reservado para arquivos da mesma pasta. A ordem dos imports é definida automaticamente pelo Prettier.
@@ -54,25 +60,42 @@ Para adicionar um novo componente:
 
 Os componentes de `ui/` devem ser usados diretamente (`import { Button } from '@/components/ui/button'`). Um componente em `common/` só se justifica quando a mesma combinação se repete em várias telas, como o `Field`, que reúne rótulo, campo e texto de ajuda. Os ícones são do [Lucide](https://lucide.dev/icons).
 
-## Integração do catálogo e ações demonstrativas
+## Integração com o backend
 
-O catálogo consome o backend Django pelos endpoints `/api/eventos/`, `/api/eventos/{uuid}/` e `/api/categorias/`. Busca e filtros são mantidos na URL (`q`, `categorias` e `preco`) e a listagem respeita a paginação da API. O Vite encaminha `/api` para `localhost:8000`; no Docker, `API_PROXY_TARGET` aponta para o serviço `backend`.
+Todas as telas leem os dados do backend Django, pelos clientes de `src/services/`. O Vite encaminha `/api` para `localhost:8000`; no Docker, `API_PROXY_TARGET` aponta para o serviço `backend`.
 
-- **Ações ainda demonstrativas** (login, perfil, salvar evento e clima) usam dados locais ou registram ações no console. Elas ainda não fazem parte da integração do catálogo.
-- **Ações do próprio navegador** (como compartilhar o evento) usam `logDemoAction`, de `src/lib/demo.ts`, e aparecem como `[CultHub demo] ...`.
+| Assunto                               | Cliente               | Endpoints                                                                              |
+| ------------------------------------- | --------------------- | -------------------------------------------------------------------------------------- |
+| Catálogo                              | `services/catalog.ts` | `/api/eventos/`, `/api/eventos/{uuid}/`, `/api/categorias/`                            |
+| Sessão, cadastro e senha              | `services/api.ts`     | `/api/auth/...`                                                                        |
+| Perfil, salvos, presenças e agenda    | `services/api.ts`     | `/api/eu/...`, `/api/usuarios/{id}/`                                                   |
+| Comentários                           | `services/api.ts`     | `/api/eventos/{uuid}/comentarios/`, `/api/comentarios/{id}/`                           |
+| Notificações                          | `services/api.ts`     | `/api/eu/notificacoes/`, `/api/notificacoes/{id}/ler/`                                 |
+| Estados e municípios (Minha conta)    | `services/api.ts`     | `/api/localidades/...`                                                                 |
+| Previsão do tempo                     | `services/climate.ts` | `/api/clima/previsao/`, `/api/clima/localidades/`                                      |
+| Busca de endereço e rota até o evento | `services/rotas.ts`   | `/api/rotas/origem/busca/`, `/api/rotas/origem/reversa/`, `/api/rotas/eventos/{uuid}/` |
+
+A sessão usa cookie e CSRF: o `AuthContext` carrega o perfil ao abrir o aplicativo, e os componentes leem a pessoa logada com `useAuth` ou `useCurrentUser`.
+
+Busca e filtros do catálogo são mantidos na URL (`q`, `categorias`, `preco`, `de`, `ate` e, para a busca por distância, `lat`, `lng` e `raio`), e a listagem respeita a paginação da API.
+
+A única ação ainda demonstrativa é **compartilhar o evento**: ela usa `logDemoAction`, de `src/lib/demo.ts`, e só registra `[CultHub demo] ...` no console. O CultHub não vende ingressos; a página do evento aponta para o site oficial.
 
 Para desenvolver com os dois serviços, rode `docker compose up --build` na raiz do projeto. O frontend ficará em `http://localhost:5173` e o backend em `http://localhost:8000`.
 
 ## Rotas
 
-| URL                   | Página                             |
-| --------------------- | ---------------------------------- |
-| `/`                   | Mapa, destaques e todos os eventos |
-| `/eventos/:id`        | Detalhes do evento                 |
-| `/eventos/:id/origem` | Definir origem ("Como chegar")     |
-| `/eventos/:id/rota`   | Rota até o evento                  |
-| `/entrar`             | Entrar / criar conta               |
-| `/conta`              | Minha conta                        |
+| URL                            | Página                                 |
+| ------------------------------ | -------------------------------------- |
+| `/`                            | Mapa, destaques e todos os eventos     |
+| `/eventos/:id`                 | Detalhes do evento                     |
+| `/eventos/:id/origem`          | Definir origem ("Como chegar")         |
+| `/eventos/:id/rota`            | Rota até o evento                      |
+| `/entrar`                      | Entrar / criar conta                   |
+| `/recuperar-senha`             | Pedir o e-mail de redefinição de senha |
+| `/redefinir-senha/:uid/:token` | Definir a nova senha (link do e-mail)  |
+| `/conta`                       | Minha conta                            |
+| `/usuarios/:id`                | Perfil público de outra pessoa         |
 
 As URLs são definidas apenas em `src/lib/paths.ts`. Nos links, use `paths` em vez de escrever o caminho manualmente:
 
@@ -80,7 +103,7 @@ As URLs são definidas apenas em `src/lib/paths.ts`. Nos links, use `paths` em v
 <Link to={paths.event(event.id)}>...</Link>
 ```
 
-Eventos retornados pelo catálogo têm páginas de detalhes. Os dados de exemplo continuam sendo usados nas áreas ainda não conectadas, como perfil salvo e clima.
+As páginas, com exceção da inicial, são carregadas sob demanda (`lazy` em `src/App.tsx`).
 
 ## Notificações
 
