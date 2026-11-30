@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom'
-import ListStatus from '@/components/account/ListStatus'
 import InitialsAvatar from '@/components/common/InitialsAvatar'
 import { Button } from '@/components/ui/button'
 import { useAttendees } from '@/hooks/useAttendees'
@@ -23,12 +22,19 @@ export default function AttendeesList({ eventId, version }: Readonly<AttendeesLi
       <h2 id="quem-vai-titulo" className="mb-2 text-sm font-bold">
         Quem vai
       </h2>
-      <ListStatus
-        loading={loading}
-        error={attendees.length ? null : error}
-        empty={!attendees.length}
-        emptyMessage="Ninguém confirmou presença ainda."
-      />
+      {loading && (
+        <output className="block text-xs text-muted-foreground">
+          {attendees.length ? 'Atualizando lista…' : 'Carregando…'}
+        </output>
+      )}
+      {!loading && !attendees.length && error && (
+        <p role="alert" className="text-xs text-destructive">
+          {error}
+        </p>
+      )}
+      {!loading && !error && !attendees.length && (
+        <p className="text-xs text-muted-foreground">Ninguém confirmou presença ainda.</p>
+      )}
       {attendees.length > 0 && (
         <ul className="flex flex-wrap gap-2">
           {attendees.map((attendee) => (
@@ -49,13 +55,18 @@ export default function AttendeesList({ eventId, version }: Readonly<AttendeesLi
           ))}
         </ul>
       )}
-      {attendees.length > 0 && error && (
+      {attendees.length > 0 && error && !loading && (
         <p role="alert" className="mt-2 text-xs text-destructive">
           {error}
         </p>
       )}
       {hasMore && (
-        <Button variant="linkMuted" className="mt-1" onClick={() => void loadMore()} disabled={loadingMore}>
+        <Button
+          variant="linkMuted"
+          className="mt-1"
+          onClick={() => void loadMore()}
+          disabled={loading || loadingMore}
+        >
           {loadingMore ? 'Carregando…' : 'Ver mais'}
         </Button>
       )}

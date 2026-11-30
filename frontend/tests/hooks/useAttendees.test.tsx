@@ -117,6 +117,29 @@ describe('useAttendees', () => {
     expect(result.current.attendees.map((attendee) => attendee.id)).toEqual(['eu', 'a'])
   })
 
+  it('mantém a lista anterior enquanto recarrega após mudança de versão', async () => {
+    let finishRefresh: (value: Paginated<ApiAttendee>) => void = () => {}
+    const refresh = new Promise<Paginated<ApiAttendee>>((resolve) => {
+      finishRefresh = resolve
+    })
+    const list = vi
+      .spyOn(api.agenda, 'attendees')
+      .mockResolvedValueOnce(page([apiAttendee({ id: 'anterior' })]))
+      .mockReturnValueOnce(refresh)
+    const { result, rerender } = await renderAttendees(1)
+
+    rerender({ v: 2 })
+
+    expect(result.current.loading).toBe(true)
+    expect(result.current.attendees.map((attendee) => attendee.id)).toEqual(['anterior'])
+    expect(list).toHaveBeenLastCalledWith(EVENT_ID, 1)
+
+    await act(async () => finishRefresh(page([apiAttendee({ id: 'atualizado' })])))
+
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    expect(result.current.attendees.map((attendee) => attendee.id)).toEqual(['atualizado'])
+  })
+
   it('ignora a resposta que chega depois de desmontar', async () => {
     let resolve: (value: Paginated<ApiAttendee>) => void = () => {}
     vi.spyOn(api.agenda, 'attendees').mockReturnValue(

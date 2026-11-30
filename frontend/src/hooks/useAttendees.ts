@@ -5,6 +5,7 @@ import { toAttendee } from '@/services/users'
 import type { Attendee } from '@/types'
 
 interface AttendeesState {
+  resourceKey: string
   requestKey: string
   attendees: Attendee[]
   nextPage: number | null
@@ -36,19 +37,22 @@ function nextPageOf(next: string | null, page: number): number | null {
  */
 export function useAttendees(eventId: string, version: number | string = 0): AttendeesResult {
   const userId = useCurrentUser()?.id
-  const requestKey = `${userId}|${eventId}|${version}`
+  const resourceKey = `${userId}|${eventId}`
+  const requestKey = `${resourceKey}|${version}`
   const [state, setState] = useState<AttendeesState | null>(null)
   const [loadingMore, setLoadingMore] = useState(false)
 
   useEffect(() => {
     if (!userId) return
     const key = `${userId}|${eventId}|${version}`
+    const resource = `${userId}|${eventId}`
     let active = true
     api.agenda
       .attendees(eventId, 1)
       .then((page) => {
         if (!active) return
         setState({
+          resourceKey: resource,
           requestKey: key,
           attendees: page.results.map(toAttendee),
           nextPage: nextPageOf(page.next, 1),
@@ -56,17 +60,30 @@ export function useAttendees(eventId: string, version: number | string = 0): Att
         })
       })
       .catch((cause: unknown) => {
-        if (active) setState({ requestKey: key, attendees: [], nextPage: null, error: errorText(cause) })
+        if (!active) return
+        setState((previous) => {
+          if (previous?.resourceKey === resource) {
+            return { ...previous, requestKey: key, error: errorText(cause) }
+          }
+          return {
+            resourceKey: resource,
+            requestKey: key,
+            attendees: [],
+            nextPage: null,
+            error: errorText(cause),
+          }
+        })
       })
     return () => {
       active = false
     }
   }, [userId, eventId, version])
 
-  const current = userId && state?.requestKey === requestKey ? state : null
+  const current = userId && state?.resourceKey === resourceKey ? state : null
+  const currentVersion = current?.requestKey === requestKey
 
   const loadMore = useCallback(async () => {
-    if (!current?.nextPage) return
+    if (!current?.nextPage || !currentVersion) return
     const page = current.nextPage
     setLoadingMore(true)
     try {
@@ -93,11 +110,11 @@ export function useAttendees(eventId: string, version: number | string = 0): Att
     } finally {
       setLoadingMore(false)
     }
-  }, [current, eventId])
+  }, [current, currentVersion, eventId])
 
   return {
     attendees: current?.attendees ?? [],
-    loading: Boolean(userId) && !current,
+    loading: Boolean(userId) && (!current || !currentVersion),
     loadingMore,
     error: current?.error ?? null,
     hasMore: Boolean(current?.nextPage),

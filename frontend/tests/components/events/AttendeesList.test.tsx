@@ -64,6 +64,8 @@ describe('AttendeesList', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Não foi possível carregar quem vai ao evento.',
     )
+    expect(screen.getByRole('alert')).toHaveClass('text-xs')
+    expect(screen.getByRole('alert')).not.toHaveClass('p-4')
   })
 
   it('avisa quando ninguém confirmou presença', async () => {
