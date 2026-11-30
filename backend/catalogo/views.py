@@ -1,4 +1,4 @@
-from django.db.models import Count, F
+from django.db.models import Count, F, Q
 from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
@@ -135,4 +135,10 @@ class EventoDetalheView(RetrieveAPIView):
     def get_queryset(self):
         return anotar_marcacoes(
             eventos_com_relacoes(), self.request.user
-        ).annotate(total_presencas=Count("presencas", distinct=True))
+        ).annotate(
+            total_presencas=Count(
+                "presencas",
+                filter=Q(presencas__usuario__is_active=True),
+                distinct=True,
+            )
+        )
