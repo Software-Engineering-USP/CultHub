@@ -14,7 +14,8 @@ interface AttendeesListProps {
 /** Quem vai ao evento, com link para o perfil de cada pessoa. Só aparece para quem está logado. */
 export default function AttendeesList({ eventId, version }: Readonly<AttendeesListProps>) {
   const user = useCurrentUser()
-  const { attendees, loading, loadingMore, error, hasMore, loadMore, retry } = useAttendees(eventId, version)
+  const { attendees, loading, loadingMore, error, errorKind, hasLoaded, hasMore, loadMore, retry } =
+    useAttendees(eventId, version)
   if (!user) return null
 
   return (
@@ -22,11 +23,7 @@ export default function AttendeesList({ eventId, version }: Readonly<AttendeesLi
       <h2 id="quem-vai-titulo" className="mb-2 text-sm font-bold">
         Quem vai
       </h2>
-      {loading && (
-        <output className="block text-xs text-muted-foreground">
-          {attendees.length ? 'Atualizando lista…' : 'Carregando…'}
-        </output>
-      )}
+      {loading && !hasLoaded && <output className="block text-xs text-muted-foreground">Carregando…</output>}
       {!loading && !attendees.length && error && (
         <>
           <p role="alert" className="text-xs text-destructive">
@@ -37,7 +34,7 @@ export default function AttendeesList({ eventId, version }: Readonly<AttendeesLi
           </Button>
         </>
       )}
-      {!loading && !error && !attendees.length && (
+      {!error && !attendees.length && (!loading || hasLoaded) && (
         <p className="text-xs text-muted-foreground">Ninguém confirmou presença ainda.</p>
       )}
       {attendees.length > 0 && (
@@ -63,11 +60,15 @@ export default function AttendeesList({ eventId, version }: Readonly<AttendeesLi
       {attendees.length > 0 && error && !loading && (
         <div className="mt-2">
           <p role="alert" className="text-xs text-destructive">
-            {error} A lista pode estar desatualizada.
+            {errorKind === 'loadMore'
+              ? `${error} Não foi possível carregar os próximos participantes.`
+              : `${error} A lista pode estar desatualizada.`}
           </p>
-          <Button variant="linkMuted" className="mt-1" onClick={retry}>
-            Tentar novamente
-          </Button>
+          {errorKind === 'refresh' && (
+            <Button variant="linkMuted" className="mt-1" onClick={retry}>
+              Tentar novamente
+            </Button>
+          )}
         </div>
       )}
       {hasMore && (
@@ -77,7 +78,7 @@ export default function AttendeesList({ eventId, version }: Readonly<AttendeesLi
           onClick={() => void loadMore()}
           disabled={loading || loadingMore}
         >
-          {loadingMore ? 'Carregando…' : 'Ver mais'}
+          {loadingMore ? 'Carregando…' : errorKind === 'loadMore' ? 'Tentar carregar mais' : 'Ver mais'}
         </Button>
       )}
     </section>

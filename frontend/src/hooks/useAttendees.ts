@@ -10,6 +10,8 @@ interface AttendeesState {
   attendees: Attendee[]
   nextPage: number | null
   error: string | null
+  errorKind: 'refresh' | 'loadMore' | null
+  hasLoaded: boolean
 }
 
 export interface AttendeesResult {
@@ -17,6 +19,8 @@ export interface AttendeesResult {
   loading: boolean
   loadingMore: boolean
   error: string | null
+  errorKind: 'refresh' | 'loadMore' | null
+  hasLoaded: boolean
   hasMore: boolean
   loadMore: () => Promise<void>
   retry: () => void
@@ -60,6 +64,8 @@ export function useAttendees(eventId: string, version: number | string = 0): Att
           attendees: page.results.map(toAttendee),
           nextPage: nextPageOf(page.next, 1),
           error: null,
+          errorKind: null,
+          hasLoaded: true,
         })
       })
       .catch((cause: unknown) => {
@@ -71,6 +77,7 @@ export function useAttendees(eventId: string, version: number | string = 0): Att
               requestKey: key,
               nextPage: null,
               error: errorText(cause),
+              errorKind: 'refresh',
             }
           }
           return {
@@ -79,6 +86,8 @@ export function useAttendees(eventId: string, version: number | string = 0): Att
             attendees: [],
             nextPage: null,
             error: errorText(cause),
+            errorKind: 'refresh',
+            hasLoaded: false,
           }
         })
       })
@@ -108,12 +117,16 @@ export function useAttendees(eventId: string, version: number | string = 0): Att
               ],
               nextPage: nextPageOf(result.next, page),
               error: null,
+              errorKind: null,
+              hasLoaded: true,
             }
           : previous,
       )
     } catch (cause) {
       setState((previous) =>
-        previous?.requestKey === current.requestKey ? { ...previous, error: errorText(cause) } : previous,
+        previous?.requestKey === current.requestKey
+          ? { ...previous, error: errorText(cause), errorKind: 'loadMore' }
+          : previous,
       )
     } finally {
       setLoadingMore(false)
@@ -125,6 +138,8 @@ export function useAttendees(eventId: string, version: number | string = 0): Att
     loading: Boolean(userId) && (!current || !currentVersion),
     loadingMore,
     error: current?.error ?? null,
+    errorKind: current?.errorKind ?? null,
+    hasLoaded: current?.hasLoaded ?? false,
     hasMore: Boolean(current?.nextPage),
     loadMore,
     retry,

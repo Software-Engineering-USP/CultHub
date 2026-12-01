@@ -1,9 +1,11 @@
-import { screen } from '@testing-library/react'
+import { act, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import AttendeesList from '@/components/events/AttendeesList'
 import { paths } from '@/lib/paths'
 import { api, ApiError } from '@/services/api'
+import type { ApiAttendee } from '@/services/api'
+import type { Paginated } from '@/services/catalog'
 import { apiAttendee } from '@tests/fixtures/attendees'
 import { commentPage as page } from '@tests/fixtures/comments'
 import { renderWithRouter } from '@tests/render'
@@ -56,16 +58,27 @@ describe('AttendeesList', () => {
     expect(screen.queryByRole('button', { name: 'Ver mais' })).not.toBeInTheDocument()
   })
 
-  it('mostra o erro de Ver mais sem perder a lista', async () => {
-    vi.spyOn(api.agenda, 'attendees')
+  it('permite tentar novamente a próxima página quando Ver mais falha', async () => {
+    const list = vi
+      .spyOn(api.agenda, 'attendees')
       .mockResolvedValueOnce(page([apiAttendee()], 'next', 2))
       .mockRejectedValueOnce(new ApiError('Falha ao carregar.', 500))
+      .mockResolvedValueOnce(page([bia], null, 2))
     const { user } = renderWithRouter(<AttendeesList eventId={EVENT_ID} />)
 
     await user.click(await screen.findByRole('button', { name: 'Ver mais' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Falha ao carregar.')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Não foi possível carregar os próximos participantes.',
+    )
     expect(screen.getByRole('link', { name: 'Rafael Martins' })).toBeInTheDocument()
+    expect(screen.queryByText('A lista pode estar desatualizada.')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Tentar novamente' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Tentar carregar mais' }))
+
+    expect(await screen.findByRole('link', { name: 'Bia Lima' })).toBeInTheDocument()
+    expect(list).toHaveBeenNthCalledWith(3, EVENT_ID, 2)
   })
 
   it('mostra o erro da primeira página', async () => {
@@ -98,6 +111,24 @@ describe('AttendeesList', () => {
     expect(await screen.findByRole('link', { name: 'Bia Lima' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Rafael Martins' })).not.toBeInTheDocument()
     expect(list).toHaveBeenLastCalledWith(EVENT_ID, 1)
+  })
+
+  it('mantém o estado vazio enquanto atualiza uma lista já carregada', async () => {
+    let finishRefresh: (result: Paginated<ApiAttendee>) => void = () => {}
+    const refresh = new Promise<Paginated<ApiAttendee>>((resolve) => {
+      finishRefresh = resolve
+    })
+    vi.spyOn(api.agenda, 'attendees').mockResolvedValueOnce(page([])).mockReturnValueOnce(refresh)
+    const { user } = renderWithRouter(<RefreshableAttendees />)
+
+    expect(await screen.findByText('Ninguém confirmou presença ainda.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Atualizar presença' }))
+
+    expect(screen.getByText('Ninguém confirmou presença ainda.')).toBeInTheDocument()
+    expect(screen.queryByText('Carregando…')).not.toBeInTheDocument()
+    expect(screen.queryByText('Atualizando lista…')).not.toBeInTheDocument()
+
+    await act(async () => finishRefresh(page([])))
   })
 
   it('avisa quando ninguém confirmou presença', async () => {

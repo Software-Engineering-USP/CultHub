@@ -57,6 +57,18 @@ class CatalogoComMarcacoesTest(APITestCase):
         self.assertIs(corpo["presenca"], False)
         self.assertEqual(corpo["total_presencas"], 1)
 
+    def test_total_presencas_ignora_usuarios_desativados(self):
+        evento = criar_evento()
+        PresencaEmEvento.objects.create(usuario=self.ana, evento=evento)
+        self.beto.is_active = False
+        self.beto.save(update_fields=["is_active"])
+        PresencaEmEvento.objects.create(usuario=self.beto, evento=evento)
+
+        resposta = self.detalhe(evento)
+
+        self.assertEqual(resposta.status_code, 200)
+        self.assertEqual(resposta.json()["total_presencas"], 1)
+
     def test_listagem_tem_salvo_e_nao_tem_contagem(self):
         salvo = criar_evento(titulo="Salvo")
         criar_evento(titulo="Outro")
