@@ -1,4 +1,5 @@
 import { screen } from '@testing-library/react'
+import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import AttendeesList from '@/components/events/AttendeesList'
 import { paths } from '@/lib/paths'
@@ -9,6 +10,16 @@ import { renderWithRouter } from '@tests/render'
 
 const EVENT_ID = 'sp-jazz-blues-festival'
 const bia = apiAttendee({ id: 'bia', nome: 'Bia Lima', iniciais: 'BL' })
+
+function RefreshableAttendees() {
+  const [version, setVersion] = useState(1)
+  return (
+    <>
+      <button onClick={() => setVersion(2)}>Atualizar presença</button>
+      <AttendeesList eventId={EVENT_ID} version={version} />
+    </>
+  )
+}
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -64,8 +75,29 @@ describe('AttendeesList', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Não foi possível carregar quem vai ao evento.',
     )
-    expect(screen.getByRole('alert')).toHaveClass('text-xs')
-    expect(screen.getByRole('alert')).not.toHaveClass('p-4')
+    expect(screen.getByRole('button', { name: 'Tentar novamente' })).toBeInTheDocument()
+  })
+
+  it('avisa que a lista pode estar desatualizada e permite tentar de novo', async () => {
+    const list = vi
+      .spyOn(api.agenda, 'attendees')
+      .mockResolvedValueOnce(page([apiAttendee()], 'next', 2))
+      .mockRejectedValueOnce(new TypeError('offline'))
+      .mockResolvedValueOnce(page([bia]))
+    const { user } = renderWithRouter(<RefreshableAttendees />)
+
+    expect(await screen.findByRole('link', { name: 'Rafael Martins' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Atualizar presença' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('A lista pode estar desatualizada.')
+    expect(screen.getByRole('link', { name: 'Rafael Martins' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ver mais' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
+
+    expect(await screen.findByRole('link', { name: 'Bia Lima' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Rafael Martins' })).not.toBeInTheDocument()
+    expect(list).toHaveBeenLastCalledWith(EVENT_ID, 1)
   })
 
   it('avisa quando ninguém confirmou presença', async () => {

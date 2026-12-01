@@ -19,6 +19,7 @@ export interface AttendeesResult {
   error: string | null
   hasMore: boolean
   loadMore: () => Promise<void>
+  retry: () => void
 }
 
 const LOAD_ERROR = 'Não foi possível carregar quem vai ao evento.'
@@ -38,14 +39,16 @@ function nextPageOf(next: string | null, page: number): number | null {
 export function useAttendees(eventId: string, version: number | string = 0): AttendeesResult {
   const userId = useCurrentUser()?.id
   const resourceKey = `${userId}|${eventId}`
-  const requestKey = `${resourceKey}|${version}`
+  const [retryCount, setRetryCount] = useState(0)
+  const requestKey = `${resourceKey}|${version}|${retryCount}`
   const [state, setState] = useState<AttendeesState | null>(null)
   const [loadingMore, setLoadingMore] = useState(false)
+  const retry = useCallback(() => setRetryCount((count) => count + 1), [])
 
   useEffect(() => {
     if (!userId) return
-    const key = `${userId}|${eventId}|${version}`
-    const resource = `${userId}|${eventId}`
+    const key = requestKey
+    const resource = resourceKey
     let active = true
     api.agenda
       .attendees(eventId, 1)
@@ -63,7 +66,12 @@ export function useAttendees(eventId: string, version: number | string = 0): Att
         if (!active) return
         setState((previous) => {
           if (previous?.resourceKey === resource) {
-            return { ...previous, requestKey: key, error: errorText(cause) }
+            return {
+              ...previous,
+              requestKey: key,
+              nextPage: null,
+              error: errorText(cause),
+            }
           }
           return {
             resourceKey: resource,
@@ -77,7 +85,7 @@ export function useAttendees(eventId: string, version: number | string = 0): Att
     return () => {
       active = false
     }
-  }, [userId, eventId, version])
+  }, [userId, eventId, requestKey, resourceKey])
 
   const current = userId && state?.resourceKey === resourceKey ? state : null
   const currentVersion = current?.requestKey === requestKey
@@ -119,5 +127,6 @@ export function useAttendees(eventId: string, version: number | string = 0): Att
     error: current?.error ?? null,
     hasMore: Boolean(current?.nextPage),
     loadMore,
+    retry,
   }
 }

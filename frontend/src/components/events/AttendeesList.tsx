@@ -14,7 +14,7 @@ interface AttendeesListProps {
 /** Quem vai ao evento, com link para o perfil de cada pessoa. Só aparece para quem está logado. */
 export default function AttendeesList({ eventId, version }: Readonly<AttendeesListProps>) {
   const user = useCurrentUser()
-  const { attendees, loading, loadingMore, error, hasMore, loadMore } = useAttendees(eventId, version)
+  const { attendees, loading, loadingMore, error, hasMore, loadMore, retry } = useAttendees(eventId, version)
   if (!user) return null
 
   return (
@@ -28,9 +28,14 @@ export default function AttendeesList({ eventId, version }: Readonly<AttendeesLi
         </output>
       )}
       {!loading && !attendees.length && error && (
-        <p role="alert" className="text-xs text-destructive">
-          {error}
-        </p>
+        <>
+          <p role="alert" className="text-xs text-destructive">
+            {error}
+          </p>
+          <Button variant="linkMuted" className="mt-1" onClick={retry}>
+            Tentar novamente
+          </Button>
+        </>
       )}
       {!loading && !error && !attendees.length && (
         <p className="text-xs text-muted-foreground">Ninguém confirmou presença ainda.</p>
@@ -56,9 +61,14 @@ export default function AttendeesList({ eventId, version }: Readonly<AttendeesLi
         </ul>
       )}
       {attendees.length > 0 && error && !loading && (
-        <p role="alert" className="mt-2 text-xs text-destructive">
-          {error}
-        </p>
+        <div className="mt-2">
+          <p role="alert" className="text-xs text-destructive">
+            {error} A lista pode estar desatualizada.
+          </p>
+          <Button variant="linkMuted" className="mt-1" onClick={retry}>
+            Tentar novamente
+          </Button>
+        </div>
       )}
       {hasMore && (
         <Button

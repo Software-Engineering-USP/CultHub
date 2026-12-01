@@ -140,6 +140,35 @@ describe('useAttendees', () => {
     expect(result.current.attendees.map((attendee) => attendee.id)).toEqual(['atualizado'])
   })
 
+  it('invalida a paginação anterior quando uma atualização falha', async () => {
+    const list = vi
+      .spyOn(api.agenda, 'attendees')
+      .mockResolvedValueOnce(page([apiAttendee()], 'next', 2))
+      .mockRejectedValueOnce(new TypeError('offline'))
+      .mockResolvedValueOnce(page([apiAttendee({ id: 'atualizado' })]))
+    const { result, rerender } = await renderAttendees(1)
+
+    rerender({ v: 2 })
+    await waitFor(() => expect(result.current.loading).toBe(false))
+
+    expect(result.current.attendees.map((attendee) => attendee.id)).toEqual(['rafael-martins'])
+    expect(result.current.hasMore).toBe(false)
+    expect(result.current.error).toBe('Não foi possível carregar quem vai ao evento.')
+
+    await act(() => result.current.loadMore())
+    expect(list).toHaveBeenCalledTimes(2)
+
+    await act(async () => {
+      result.current.retry()
+      await Promise.resolve()
+    })
+    await waitFor(() => expect(result.current.loading).toBe(false))
+
+    expect(list).toHaveBeenLastCalledWith(EVENT_ID, 1)
+    expect(result.current.attendees.map((attendee) => attendee.id)).toEqual(['atualizado'])
+    expect(result.current.error).toBeNull()
+  })
+
   it('ignora a resposta que chega depois de desmontar', async () => {
     let resolve: (value: Paginated<ApiAttendee>) => void = () => {}
     vi.spyOn(api.agenda, 'attendees').mockReturnValue(
