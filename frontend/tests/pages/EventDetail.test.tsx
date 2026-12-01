@@ -272,6 +272,42 @@ describe('EventDetail', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Link do evento copiado para compartilhar.')
   })
 
+  it('mostra confirmação quando o compartilhamento nativo termina', async () => {
+    vi.spyOn(sharing, 'shareLink').mockResolvedValue('shared')
+    const { user } = renderEvent()
+
+    await user.click(await screen.findByRole('button', { name: /Compartilhar/ }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Evento compartilhado.')
+  })
+
+  it('pede para copiar manualmente quando a cópia automática não está disponível', async () => {
+    vi.spyOn(sharing, 'shareLink').mockResolvedValue('manual')
+    const { user } = renderEvent()
+
+    await user.click(await screen.findByRole('button', { name: /Compartilhar/ }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Copie o link do evento para compartilhar.')
+  })
+
+  it('não exibe mensagem de erro quando o compartilhamento é cancelado', async () => {
+    vi.spyOn(sharing, 'shareLink').mockResolvedValue('cancelled')
+    const { user } = renderEvent()
+
+    await user.click(await screen.findByRole('button', { name: /Compartilhar/ }))
+
+    expect(screen.queryByText('Não foi possível compartilhar o evento.')).not.toBeInTheDocument()
+  })
+
+  it('mostra um erro se o compartilhamento falhar', async () => {
+    vi.spyOn(sharing, 'shareLink').mockRejectedValue(new Error('Falha de compartilhamento'))
+    const { user } = renderEvent()
+
+    await user.click(await screen.findByRole('button', { name: /Compartilhar/ }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Não foi possível compartilhar o evento.')
+  })
+
   it('lista os comentários do evento com as respostas', async () => {
     vi.spyOn(api.comments, 'list').mockResolvedValue(
       commentPage([

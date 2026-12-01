@@ -54,6 +54,39 @@ describe('shareLink', () => {
     expect(writeText).not.toHaveBeenCalled()
   })
 
+  it('usa a cópia como alternativa se o compartilhamento nativo falhar', async () => {
+    const share = vi.fn().mockRejectedValue(new Error('Compartilhamento indisponível'))
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'share', { configurable: true, value: share })
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    })
+
+    await expect(shareLink(data)).resolves.toBe('copied')
+    expect(writeText).toHaveBeenCalledWith(data.url)
+  })
+
+  it('mostra o link manualmente quando a API de clipboard não existe', async () => {
+    const prompt = vi.spyOn(window, 'prompt').mockReturnValue(data.url)
+    Object.defineProperty(navigator, 'share', { configurable: true, value: undefined })
+    Reflect.deleteProperty(navigator, 'clipboard')
+
+    await expect(shareLink(data)).resolves.toBe('manual')
+    expect(prompt).toHaveBeenCalledWith('Copie o link do evento para compartilhar:', data.url)
+  })
+
+  it('retorna cancelado quando a pessoa fecha o prompt sem copiar', async () => {
+    vi.spyOn(window, 'prompt').mockReturnValue(null)
+    Object.defineProperty(navigator, 'share', { configurable: true, value: undefined })
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: vi.fn().mockRejectedValue(new Error('Permissão negada')) },
+    })
+
+    await expect(shareLink(data)).resolves.toBe('cancelled')
+  })
+
   it('oferece o link em um prompt se a área de transferência falhar', async () => {
     const writeText = vi.fn().mockRejectedValue(new Error('Permissão negada'))
     const prompt = vi.spyOn(window, 'prompt').mockReturnValue(data.url)
