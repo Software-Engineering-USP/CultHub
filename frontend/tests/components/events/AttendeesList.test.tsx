@@ -81,6 +81,20 @@ describe('AttendeesList', () => {
     expect(list).toHaveBeenNthCalledWith(3, EVENT_ID, 2)
   })
 
+  it('não repete "Não foi possível" quando Ver mais falha sem resposta da API', async () => {
+    vi.spyOn(api.agenda, 'attendees')
+      .mockResolvedValueOnce(page([apiAttendee()], 'next', 2))
+      .mockRejectedValueOnce(new TypeError('offline'))
+    const { user } = renderWithRouter(<AttendeesList eventId={EVENT_ID} />)
+
+    await user.click(await screen.findByRole('button', { name: 'Ver mais' }))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Não foi possível carregar os próximos participantes.')
+    expect(alert).not.toHaveTextContent('Não foi possível carregar quem vai ao evento.')
+    expect(screen.getByRole('button', { name: 'Tentar carregar mais' })).toBeInTheDocument()
+  })
+
   it('mostra o erro da primeira página', async () => {
     vi.spyOn(api.agenda, 'attendees').mockRejectedValue(new TypeError('offline'))
     renderWithRouter(<AttendeesList eventId={EVENT_ID} />)
@@ -129,6 +143,30 @@ describe('AttendeesList', () => {
     expect(screen.queryByText('Atualizando lista…')).not.toBeInTheDocument()
 
     await act(async () => finishRefresh(page([])))
+  })
+
+  it('mostra texto na seção durante Tentar novamente após falha em lista vazia', async () => {
+    let finishRetry: (result: Paginated<ApiAttendee>) => void = () => {}
+    const retryRequest = new Promise<Paginated<ApiAttendee>>((resolve) => {
+      finishRetry = resolve
+    })
+    vi.spyOn(api.agenda, 'attendees')
+      .mockResolvedValueOnce(page([]))
+      .mockRejectedValueOnce(new TypeError('offline'))
+      .mockReturnValueOnce(retryRequest)
+    const { user } = renderWithRouter(<RefreshableAttendees />)
+
+    expect(await screen.findByText('Ninguém confirmou presença ainda.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Atualizar presença' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Não foi possível carregar quem vai ao evento.',
+    )
+    await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
+
+    expect(screen.getByText('Ninguém confirmou presença ainda.')).toBeInTheDocument()
+
+    await act(async () => finishRetry(page([])))
   })
 
   it('avisa quando ninguém confirmou presença', async () => {
