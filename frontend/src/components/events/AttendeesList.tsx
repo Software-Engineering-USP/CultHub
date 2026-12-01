@@ -16,6 +16,12 @@ export default function AttendeesList({ eventId, version }: Readonly<AttendeesLi
   const user = useCurrentUser()
   const { attendees, loading, loadingMore, error, errorKind, hasLoaded, hasMore, loadMore, retry } =
     useAttendees(eventId, version)
+  let loadMoreLabel = 'Ver mais'
+  if (loadingMore) {
+    loadMoreLabel = 'Carregando…'
+  } else if (errorKind === 'loadMore') {
+    loadMoreLabel = 'Tentar carregar mais'
+  }
   if (!user) return null
 
   return (
@@ -78,7 +84,7 @@ export default function AttendeesList({ eventId, version }: Readonly<AttendeesLi
           onClick={() => void loadMore()}
           disabled={loading || loadingMore}
         >
-          {loadingMore ? 'Carregando…' : errorKind === 'loadMore' ? 'Tentar carregar mais' : 'Ver mais'}
+          {loadMoreLabel}
         </Button>
       )}
     </section>
