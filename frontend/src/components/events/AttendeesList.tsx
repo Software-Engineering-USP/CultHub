@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom'
-import ListStatus from '@/components/account/ListStatus'
 import InitialsAvatar from '@/components/common/InitialsAvatar'
 import { Button } from '@/components/ui/button'
 import { useAttendees } from '@/hooks/useAttendees'
@@ -15,7 +14,14 @@ interface AttendeesListProps {
 /** Quem vai ao evento, com link para o perfil de cada pessoa. Só aparece para quem está logado. */
 export default function AttendeesList({ eventId, version }: Readonly<AttendeesListProps>) {
   const user = useCurrentUser()
-  const { attendees, loading, loadingMore, error, hasMore, loadMore } = useAttendees(eventId, version)
+  const { attendees, loading, loadingMore, error, errorKind, hasLoaded, hasMore, loadMore, retry } =
+    useAttendees(eventId, version)
+  let loadMoreLabel = 'Ver mais'
+  if (loadingMore) {
+    loadMoreLabel = 'Carregando…'
+  } else if (errorKind === 'loadMore') {
+    loadMoreLabel = 'Tentar carregar mais'
+  }
   if (!user) return null
 
   return (
@@ -23,12 +29,20 @@ export default function AttendeesList({ eventId, version }: Readonly<AttendeesLi
       <h2 id="quem-vai-titulo" className="mb-2 text-sm font-bold">
         Quem vai
       </h2>
-      <ListStatus
-        loading={loading}
-        error={attendees.length ? null : error}
-        empty={!attendees.length}
-        emptyMessage="Ninguém confirmou presença ainda."
-      />
+      {loading && !hasLoaded && <output className="block text-xs text-muted-foreground">Carregando…</output>}
+      {!loading && !attendees.length && error && (
+        <>
+          <p role="alert" className="text-xs text-destructive">
+            {error}
+          </p>
+          <Button variant="linkMuted" className="mt-1" onClick={retry}>
+            Tentar novamente
+          </Button>
+        </>
+      )}
+      {!error && !attendees.length && (!loading || hasLoaded) && (
+        <p className="text-xs text-muted-foreground">Ninguém confirmou presença ainda.</p>
+      )}
       {attendees.length > 0 && (
         <ul className="flex flex-wrap gap-2">
           {attendees.map((attendee) => (
@@ -49,14 +63,28 @@ export default function AttendeesList({ eventId, version }: Readonly<AttendeesLi
           ))}
         </ul>
       )}
-      {attendees.length > 0 && error && (
-        <p role="alert" className="mt-2 text-xs text-destructive">
-          {error}
-        </p>
+      {attendees.length > 0 && error && !loading && (
+        <div className="mt-2">
+          <p role="alert" className="text-xs text-destructive">
+            {errorKind === 'loadMore'
+              ? `${error} Não foi possível carregar os próximos participantes.`
+              : `${error} A lista pode estar desatualizada.`}
+          </p>
+          {errorKind === 'refresh' && (
+            <Button variant="linkMuted" className="mt-1" onClick={retry}>
+              Tentar novamente
+            </Button>
+          )}
+        </div>
       )}
       {hasMore && (
-        <Button variant="linkMuted" className="mt-1" onClick={() => void loadMore()} disabled={loadingMore}>
-          {loadingMore ? 'Carregando…' : 'Ver mais'}
+        <Button
+          variant="linkMuted"
+          className="mt-1"
+          onClick={() => void loadMore()}
+          disabled={loading || loadingMore}
+        >
+          {loadMoreLabel}
         </Button>
       )}
     </section>
