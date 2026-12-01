@@ -2,8 +2,8 @@ import { screen, waitFor, within } from '@testing-library/react'
 import { Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import EventPage from '@/components/events/EventPage'
-import * as demo from '@/lib/demo'
 import { paths, routes } from '@/lib/paths'
+import * as sharing from '@/lib/share'
 import EventDetail from '@/pages/EventDetail'
 import { ApiError as ActionApiError, api } from '@/services/api'
 import { catalogApi, ApiError as CatalogApiError, toCultEvent } from '@/services/catalog'
@@ -258,11 +258,54 @@ describe('EventDetail', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Evento encerrado.')
   })
 
-  it('Compartilhar registra a ação no console', async () => {
-    const log = vi.spyOn(demo, 'logDemoAction').mockImplementation(() => {})
+  it('compartilha o link público do evento', async () => {
+    const shareLink = vi.spyOn(sharing, 'shareLink').mockResolvedValue('copied')
     const { user } = renderEvent()
+
     await user.click(await screen.findByRole('button', { name: /Compartilhar/ }))
-    expect(log).toHaveBeenCalledWith('Compartilhar evento', { eventId: 'sp-jazz-blues-festival' })
+
+    expect(shareLink).toHaveBeenCalledWith({
+      title: 'São Paulo Jazz & Blues Festival',
+      text: 'Confira este evento no CultHub: São Paulo Jazz & Blues Festival',
+      url: new URL(paths.event('sp-jazz-blues-festival'), window.location.origin).toString(),
+    })
+    expect(await screen.findByRole('status')).toHaveTextContent('Link do evento copiado para compartilhar.')
+  })
+
+  it('mostra confirmação quando o compartilhamento nativo termina', async () => {
+    vi.spyOn(sharing, 'shareLink').mockResolvedValue('shared')
+    const { user } = renderEvent()
+
+    await user.click(await screen.findByRole('button', { name: /Compartilhar/ }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Evento compartilhado.')
+  })
+
+  it('não mostra uma mensagem após fechar o prompt de cópia manual', async () => {
+    vi.spyOn(sharing, 'shareLink').mockResolvedValue('manual')
+    const { user } = renderEvent()
+
+    await user.click(await screen.findByRole('button', { name: /Compartilhar/ }))
+
+    expect(screen.queryByText('Copie o link do evento para compartilhar.')).not.toBeInTheDocument()
+  })
+
+  it('não exibe mensagem de erro quando o compartilhamento é cancelado', async () => {
+    vi.spyOn(sharing, 'shareLink').mockResolvedValue('cancelled')
+    const { user } = renderEvent()
+
+    await user.click(await screen.findByRole('button', { name: /Compartilhar/ }))
+
+    expect(screen.queryByText('Não foi possível compartilhar o evento.')).not.toBeInTheDocument()
+  })
+
+  it('mostra um erro se o compartilhamento falhar', async () => {
+    vi.spyOn(sharing, 'shareLink').mockRejectedValue(new Error('Falha de compartilhamento'))
+    const { user } = renderEvent()
+
+    await user.click(await screen.findByRole('button', { name: /Compartilhar/ }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Não foi possível compartilhar o evento.')
   })
 
   it('lista os comentários do evento com as respostas', async () => {
