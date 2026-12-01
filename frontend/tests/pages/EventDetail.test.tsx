@@ -2,8 +2,8 @@ import { screen, waitFor, within } from '@testing-library/react'
 import { Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import EventPage from '@/components/events/EventPage'
-import * as demo from '@/lib/demo'
 import { paths, routes } from '@/lib/paths'
+import * as sharing from '@/lib/share'
 import EventDetail from '@/pages/EventDetail'
 import { ApiError as ActionApiError, api } from '@/services/api'
 import { catalogApi, ApiError as CatalogApiError, toCultEvent } from '@/services/catalog'
@@ -258,11 +258,18 @@ describe('EventDetail', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Evento encerrado.')
   })
 
-  it('Compartilhar registra a ação no console', async () => {
-    const log = vi.spyOn(demo, 'logDemoAction').mockImplementation(() => {})
+  it('compartilha o link público do evento', async () => {
+    const shareLink = vi.spyOn(sharing, 'shareLink').mockResolvedValue('copied')
     const { user } = renderEvent()
+
     await user.click(await screen.findByRole('button', { name: /Compartilhar/ }))
-    expect(log).toHaveBeenCalledWith('Compartilhar evento', { eventId: 'sp-jazz-blues-festival' })
+
+    expect(shareLink).toHaveBeenCalledWith({
+      title: 'São Paulo Jazz & Blues Festival',
+      text: 'Confira este evento no CultHub: São Paulo Jazz & Blues Festival',
+      url: new URL(paths.event('sp-jazz-blues-festival'), window.location.origin).toString(),
+    })
+    expect(await screen.findByRole('status')).toHaveTextContent('Link do evento copiado para compartilhar.')
   })
 
   it('lista os comentários do evento com as respostas', async () => {

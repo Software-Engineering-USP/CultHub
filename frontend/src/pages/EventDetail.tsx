@@ -24,9 +24,9 @@ import WeatherCard from '@/components/weather/WeatherCard'
 import { useCurrentUser } from '@/hooks/useCurrentUser'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { categories } from '@/lib/categories'
-import { logDemoAction } from '@/lib/demo'
 import { shortName, showsOfficialLink } from '@/lib/events'
 import { paths } from '@/lib/paths'
+import { shareLink } from '@/lib/share'
 import { api, ApiError } from '@/services/api'
 import type { EventAvailability, EventWithDetails } from '@/types'
 
@@ -67,6 +67,23 @@ export default function EventDetail({ event }: { event: EventWithDetails }) {
       )
     } finally {
       setActionInProgress(null)
+    }
+  }
+
+  async function shareEvent() {
+    setActionMessage('')
+    const url = new URL(paths.event(event.id), window.location.origin).toString()
+    try {
+      const result = await shareLink({
+        title: event.title,
+        text: `Confira este evento no CultHub: ${event.title}`,
+        url,
+      })
+      if (result === 'shared') setActionMessage('Evento compartilhado.')
+      else if (result === 'copied') setActionMessage('Link do evento copiado para compartilhar.')
+      else if (result === 'manual') setActionMessage('Copie o link do evento para compartilhar.')
+    } catch {
+      setActionMessage('Não foi possível compartilhar o evento.')
     }
   }
 
@@ -156,10 +173,7 @@ export default function EventDetail({ event }: { event: EventWithDetails }) {
                 <CalendarCheck />
                 {attending ? 'Vou!' : 'Vou'}
               </Button>
-              <Button
-                variant="outline"
-                onClick={() => logDemoAction('Compartilhar evento', { eventId: event.id })}
-              >
+              <Button variant="outline" onClick={() => void shareEvent()}>
                 <Share2 />
                 Compartilhar
               </Button>
@@ -181,8 +195,6 @@ export default function EventDetail({ event }: { event: EventWithDetails }) {
                 {actionMessage}
               </output>
             )}
-            <DemoNote>Compartilhar ainda é demonstrativo e só registra a ação no console.</DemoNote>
-
             <div className="mt-7.5">
               <h2 className="mb-4 text-2xl">Sobre esta experiência</h2>
               <div className="space-y-3.5 leading-relaxed">
