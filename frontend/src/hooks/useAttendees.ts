@@ -26,7 +26,7 @@ export interface AttendeesResult {
   retry: () => void
 }
 
-const LOAD_ERROR = 'Não foi possível carregar quem vai ao evento.'
+export const LOAD_ERROR = 'Não foi possível carregar quem vai ao evento.'
 
 function errorText(cause: unknown): string {
   return cause instanceof ApiError ? cause.message : LOAD_ERROR
