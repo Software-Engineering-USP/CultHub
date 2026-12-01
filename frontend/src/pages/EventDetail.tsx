@@ -81,7 +81,6 @@ export default function EventDetail({ event }: { event: EventWithDetails }) {
       })
       if (result === 'shared') setActionMessage('Evento compartilhado.')
       else if (result === 'copied') setActionMessage('Link do evento copiado para compartilhar.')
-      else if (result === 'manual') setActionMessage('Copie o link do evento para compartilhar.')
     } catch {
       setActionMessage('Não foi possível compartilhar o evento.')
     }

@@ -281,13 +281,13 @@ describe('EventDetail', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Evento compartilhado.')
   })
 
-  it('pede para copiar manualmente quando a cópia automática não está disponível', async () => {
+  it('não mostra uma mensagem após fechar o prompt de cópia manual', async () => {
     vi.spyOn(sharing, 'shareLink').mockResolvedValue('manual')
     const { user } = renderEvent()
 
     await user.click(await screen.findByRole('button', { name: /Compartilhar/ }))
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Copie o link do evento para compartilhar.')
+    expect(screen.queryByText('Copie o link do evento para compartilhar.')).not.toBeInTheDocument()
   })
 
   it('não exibe mensagem de erro quando o compartilhamento é cancelado', async () => {

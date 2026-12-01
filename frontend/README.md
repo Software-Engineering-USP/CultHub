@@ -84,7 +84,7 @@ A sessão usa cookie e CSRF: o `AuthContext` carrega o perfil ao abrir o aplicat
 
 Busca e filtros do catálogo são mantidos na URL (`q`, `categorias`, `preco`, `de`, `ate` e, para a busca por distância, `lat`, `lng` e `raio`), e a listagem respeita a paginação da API.
 
-A única ação ainda demonstrativa é **compartilhar o evento**: ela usa `logDemoAction`, de `src/lib/demo.ts`, e só registra `[CultHub demo] ...` no console. O CultHub não vende ingressos; a página do evento aponta para o site oficial.
+O compartilhamento tenta usar o recurso nativo do navegador, depois copiar o link automaticamente e, se isso não estiver disponível, oferece o link para cópia manual. O CultHub não vende ingressos; a página do evento aponta para o site oficial.
 
 ## Rotas
 
