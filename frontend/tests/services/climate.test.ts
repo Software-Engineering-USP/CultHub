@@ -249,8 +249,8 @@ describe('getEventWeather', () => {
     expect(weather.forecastType).toBe('daily')
   })
 
-  it('exibe a mensagem devolvida pelo serviço quando a consulta falha', async () => {
-    mockFetch(jsonResponse({ detail: 'Serviço indisponível.' }, 502))
+  it('exibe a mensagem do backend quando ele e o Open-Meteo falham', async () => {
+    mockFetch(jsonResponse({ detail: 'Serviço indisponível.' }, 502), jsonResponse({ error: true }, 429))
 
     await expect(getEventWeather(location, date, '20:00', new AbortController().signal)).rejects.toThrow(
       'Serviço indisponível.',
@@ -258,7 +258,7 @@ describe('getEventWeather', () => {
   })
 
   it('usa uma mensagem padrão quando a resposta de erro não é JSON', async () => {
-    mockFetch(new Response('indisponível', { status: 502 }))
+    mockFetch(new Response('indisponível', { status: 502 }), new Response('indisponível', { status: 503 }))
 
     await expect(getEventWeather(location, date, '20:00', new AbortController().signal)).rejects.toThrow(
       'Não foi possível consultar a previsão do tempo.',
@@ -287,5 +287,80 @@ describe('getEventWeather', () => {
     await expect(getEventWeather(location, date, '20:00', new AbortController().signal)).rejects.toThrow(
       'Não foi possível consultar a previsão do tempo.',
     )
+  })
+
+  describe('quando o backend não consegue consultar o clima', () => {
+    it('consulta o Open-Meteo direto do navegador com os mesmos parâmetros', async () => {
+      const fetchMock = mockFetch(
+        jsonResponse({ detail: 'Não foi possível consultar o serviço de clima.' }, 502),
+        jsonResponse(forecast(63)),
+      )
+
+      const weather = await getEventWeather(location, date, '20:00', new AbortController().signal)
+
+      expect(weather).toMatchObject({ condition: 'Chuva', precipitation: '30%', forecastType: 'hourly' })
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+      const url = new URL(fetchMock.mock.calls[1][0] as string)
+      expect(url.origin + url.pathname).toBe('https://api.open-meteo.com/v1/forecast')
+      expect(Object.fromEntries(url.searchParams)).toMatchObject({
+        latitude: '-23.55',
+        longitude: '-46.63',
+        forecast_days: '16',
+        timezone: 'auto',
+      })
+      expect(url.searchParams.get('hourly')).toContain('precipitation_probability')
+      expect(url.searchParams.get('daily')).toContain('precipitation_probability_max')
+      // Sem cookies da sessão do CultHub.
+      expect(fetchMock.mock.calls[1][1]).not.toHaveProperty('credentials')
+    })
+
+    it('usa o fuso devolvido pelo Open-Meteo', async () => {
+      mockFetch(jsonResponse({}, 502), jsonResponse(forecast(0, 1, date, '20:00', 'America/Sao_Paulo')))
+
+      const weather = await getEventWeather(location, date, '20:00', new AbortController().signal)
+
+      expect(weather.forecastTimeZone).toBe('America/Sao_Paulo')
+    })
+
+    it('mantém a mensagem do backend se o Open-Meteo devolver erro no corpo', async () => {
+      mockFetch(
+        jsonResponse({ detail: 'Serviço indisponível.' }, 502),
+        jsonResponse({ error: true, reason: 'Daily API request limit exceeded.' }),
+      )
+
+      await expect(getEventWeather(location, date, '20:00', new AbortController().signal)).rejects.toThrow(
+        'Serviço indisponível.',
+      )
+    })
+
+    it('mantém a mensagem do backend se a rede falhar na consulta direta', async () => {
+      const fetchMock = mockFetch(jsonResponse({ detail: 'Serviço indisponível.' }, 502))
+      fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+
+      await expect(getEventWeather(location, date, '20:00', new AbortController().signal)).rejects.toThrow(
+        'Serviço indisponível.',
+      )
+    })
+
+    it.each([400, 429])('não consulta o Open-Meteo direto quando o backend responde %s', async (status) => {
+      const fetchMock = mockFetch(jsonResponse({ detail: 'erro' }, status))
+
+      await expect(getEventWeather(location, date, '20:00', new AbortController().signal)).rejects.toThrow(
+        'Não foi possível consultar a previsão do tempo.',
+      )
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+    })
+
+    it('não consulta o Open-Meteo direto se a consulta já foi cancelada', async () => {
+      const controller = new AbortController()
+      const fetchMock = vi.fn().mockImplementationOnce(async () => {
+        controller.abort()
+        return jsonResponse({}, 502)
+      })
+      vi.stubGlobal('fetch', fetchMock)
+
+      await expect(getEventWeather(location, date, '20:00', controller.signal)).rejects.toThrow()
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+    })
   })
 })
