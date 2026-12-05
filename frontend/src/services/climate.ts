@@ -1,5 +1,5 @@
 import type { Weather } from '@/types'
-import { apiGet, dateTimeInTimeZone } from './catalog'
+import { ApiError, apiGet, dateTimeInTimeZone } from './catalog'
 
 export interface EventTiming {
   startsAt?: string | null
@@ -49,6 +49,65 @@ function get<T>(path: string, signal: AbortSignal): Promise<T> {
       return detail ?? 'Não foi possível consultar a previsão do tempo.'
     },
   })
+}
+
+/**
+ * Mesmos parâmetros que `clima/servicos.py` usa no backend, para a resposta
+ * direta do Open-Meteo ter o formato da resposta de `/clima/previsao/`.
+ */
+const OPEN_METEO_FORECAST_URL = 'https://api.open-meteo.com/v1/forecast'
+const OPEN_METEO_PARAMS = {
+  current:
+    'temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m',
+  hourly:
+    'temperature_2m,relative_humidity_2m,apparent_temperature,precipitation_probability,weather_code,wind_speed_10m,is_day',
+  daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
+  forecast_days: '16',
+  timezone: 'auto',
+}
+
+/**
+ * Consulta o Open-Meteo direto do navegador. Em hospedagem com IP de saída
+ * compartilhado (como o plano gratuito do Render), o limite gratuito do
+ * Open-Meteo, contado por IP, pode estar esgotado por outros sites; do
+ * navegador, a consulta sai do IP de quem usa o CultHub. Só as coordenadas do
+ * local do evento são enviadas.
+ */
+async function forecastFromOpenMeteo(latitude: number, longitude: number, signal: AbortSignal) {
+  const params = new URLSearchParams({
+    latitude: String(latitude),
+    longitude: String(longitude),
+    ...OPEN_METEO_PARAMS,
+  })
+  const response = await fetch(`${OPEN_METEO_FORECAST_URL}?${params}`, { signal })
+  if (!response.ok) throw new Error(`Open-Meteo respondeu HTTP ${response.status}`)
+  const data = (await response.json()) as ForecastResponse & { error?: boolean }
+  if (!data || data.error || !data.daily) throw new Error('Open-Meteo devolveu uma resposta inválida')
+  return data
+}
+
+/** Previsão pelo backend; se ele falhar (5xx), direto pelo Open-Meteo. */
+async function getForecast(
+  latitude: number,
+  longitude: number,
+  signal: AbortSignal,
+): Promise<ForecastResponse> {
+  const params = new URLSearchParams({
+    latitude: String(latitude),
+    longitude: String(longitude),
+    dias: '16',
+  })
+  try {
+    return await get<ForecastResponse>(`/clima/previsao/?${params}`, signal)
+  } catch (backendError) {
+    if (!(backendError instanceof ApiError) || backendError.status < 500 || signal.aborted) throw backendError
+    try {
+      return await forecastFromOpenMeteo(latitude, longitude, signal)
+    } catch {
+      // A mensagem mostrada continua sendo a do backend.
+      throw backendError
+    }
+  }
 }
 
 function instanteAtingido(dateTime: string | null | undefined, now: Date): boolean | undefined {
@@ -246,12 +305,7 @@ export async function getEventWeather(
     throw new Error('Este evento já aconteceu; a previsão do tempo não está mais disponível.')
   }
   const { latitude, longitude } = await eventCoordinates(location, signal)
-  const params = new URLSearchParams({
-    latitude: String(latitude),
-    longitude: String(longitude),
-    dias: '16',
-  })
-  const forecast = await get<ForecastResponse>(`/clima/previsao/?${params}`, signal)
+  const forecast = await getForecast(latitude, longitude, signal)
   const forecastContext = getEventWeatherContext(
     date,
     time,
