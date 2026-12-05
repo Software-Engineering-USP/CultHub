@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import InitialsAvatar from '@/components/common/InitialsAvatar'
 import { Button } from '@/components/ui/button'
-import { useAttendees } from '@/hooks/useAttendees'
+import { LOAD_ERROR, useAttendees } from '@/hooks/useAttendees'
 import { useCurrentUser } from '@/hooks/useCurrentUser'
 import { paths } from '@/lib/paths'
 
@@ -22,6 +22,15 @@ export default function AttendeesList({ eventId, version }: Readonly<AttendeesLi
   } else if (errorKind === 'loadMore') {
     loadMoreLabel = 'Tentar carregar mais'
   }
+  let errorDetail = ''
+  if (errorKind === 'loadMore') {
+    errorDetail =
+      error === LOAD_ERROR
+        ? 'Não foi possível carregar os próximos participantes.'
+        : `${error} Não foi possível carregar os próximos participantes.`
+  } else if (error) {
+    errorDetail = `${error} A lista pode estar desatualizada.`
+  }
   if (!user) return null
 
   return (
@@ -40,7 +49,7 @@ export default function AttendeesList({ eventId, version }: Readonly<AttendeesLi
           </Button>
         </>
       )}
-      {!error && !attendees.length && (!loading || hasLoaded) && (
+      {(!error || loading) && !attendees.length && (!loading || hasLoaded) && (
         <p className="text-xs text-muted-foreground">Ninguém confirmou presença ainda.</p>
       )}
       {attendees.length > 0 && (
@@ -66,9 +75,7 @@ export default function AttendeesList({ eventId, version }: Readonly<AttendeesLi
       {attendees.length > 0 && error && !loading && (
         <div className="mt-2">
           <p role="alert" className="text-xs text-destructive">
-            {errorKind === 'loadMore'
-              ? `${error} Não foi possível carregar os próximos participantes.`
-              : `${error} A lista pode estar desatualizada.`}
+            {errorDetail}
           </p>
           {errorKind === 'refresh' && (
             <Button variant="linkMuted" className="mt-1" onClick={retry}>
